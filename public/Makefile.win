@@ -1,0 +1,43 @@
+PROBLEM ?= problem
+
+CXX ?= g++
+CXXFLAGS ?= -std=gnu++17 -O2 -Wall -Wextra -march=native
+
+MAKEFILE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+EXTRA_INCLUDE_DIR := $(abspath $(MAKEFILE_DIR)/../include)
+BUILD_DIR := $(CURDIR)/build
+WORK_DIR_NAME := $(notdir $(patsubst %/,%,$(CURDIR)))
+DATA_DIR := $(abspath $(MAKEFILE_DIR)/../data/$(WORK_DIR_NAME))
+
+CONFIG_SRC := $(CURDIR)/$(PROBLEM).config
+CONFIG_DST := $(BUILD_DIR)/$(PROBLEM).config
+
+SRCS := $(wildcard $(CURDIR)/*.cpp)
+BINS := $(patsubst $(CURDIR)/%.cpp,$(BUILD_DIR)/%.exe,$(SRCS))
+GEN_BIN := $(BUILD_DIR)/gen.exe
+
+.PHONY: all run clean install uninstall
+
+all: run
+
+$(BUILD_DIR):
+	if not exist "$@" mkdir "$@"
+
+$(BUILD_DIR)/%.exe: $(CURDIR)/%.cpp | $(BUILD_DIR)
+	$(CXX) -I"$(EXTRA_INCLUDE_DIR)" $(CXXFLAGS) "$<" -o "$@"
+
+$(CONFIG_DST): $(CONFIG_SRC) | $(BUILD_DIR)
+	copy /Y "$<" "$@" >nul
+
+run: $(GEN_BIN) $(BINS) $(CONFIG_DST)
+	cd /d "$(BUILD_DIR)" && gen.exe
+
+clean:
+	if exist "$(BUILD_DIR)" rmdir /S /Q "$(BUILD_DIR)"
+
+install: $(BUILD_DIR)
+	if not exist "$(DATA_DIR)" mkdir "$(DATA_DIR)"
+	for %%F in ("$(BUILD_DIR)\*.in" "$(BUILD_DIR)\*.out" "$(BUILD_DIR)\*.ans") do @if exist "%%~fF" copy /Y "%%~fF" "$(DATA_DIR)\" >nul
+
+uninstall:
+	if exist "$(DATA_DIR)" rmdir /S /Q "$(DATA_DIR)"
